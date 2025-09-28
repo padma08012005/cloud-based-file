@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cloud File Storage</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 40px;
+      background: linear-gradient(135deg, #f0f6ff 0%, #caf0f8 100%);
+      color: #22223b;
+    }
+    h1 {
+      color: #4361ee;
+      margin-bottom: 25px;
+      letter-spacing: 1px;
+      text-shadow: 1px 1px 2px #a9def9;
+    }
+    .controls {
+      margin-bottom: 18px;
+    }
+    .search-box {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #90e0ef;
+      width: 180px;
+      font-size: 1em;
+      margin-right: 10px;
+      background: #f3faff;
+    }
+    .file-list {
+      margin: 0 auto;
+      margin-top: 30px;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px #8ecae6bb;
+      display: inline-block;
+      padding: 18px 28px;
+      min-width: 280px;
+    }
+    .file-list div {
+      margin: 10px 0;
+      padding: 8px 0;
+      border-bottom: 1px solid #e3e8ee;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.03em;
+      color: #22223b;
+    }
+    .file-list div:last-child {
+      border-bottom: none;
+    }
+    input[type="file"] {
+      padding: 6px;
+      border-radius: 4px;
+      border: 1px solid #90e0ef;
+      background: #f3faff;
+      margin-right: 12px;
+    }
+    button {
+      margin: 5px;
+      padding: 6px 16px;
+      border-radius: 6px;
+      border: none;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(90deg, #48bfe3 40%, #4361ee 100%);
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      box-shadow: 0 1px 4px #bde0fe88;
+    }
+    button:hover {
+      background: linear-gradient(90deg, #4361ee 40%, #48bfe3 100%);
+      transform: scale(1.05);
+    }
+    .empty-list {
+      color: #aaa;
+      margin-top: 24px;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <h1>Cloud File Storage</h1>
+
+  <div class="controls">
+    <input class="search-box" type="text" id="searchBox" placeholder="Search files..." oninput="filterFiles()">
+    <input type="file" id="fileInput">
+    <button type="button" id="uploadBtn" onclick="uploadFile()">Upload</button>
+  </div>
+
+  <div class="file-list" id="fileList"></div>
+  <div class="empty-list" id="emptyList" style="display:none;">No files found.</div>
+
+  <script>
+    let allFiles = [];
+
+    async function uploadFile() {
+      const fileInput = document.getElementById('fileInput');
+      if (!fileInput.files.length) {
+        alert('Please choose a file to upload.');
+        fileInput.focus();
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: formData });
+        if (!res.ok) throw new Error('Upload failed');
+        alert('✅ File uploaded successfully');
+        fileInput.value = ''; // clear input
+        loadFiles();
+      } catch (err) {
+        alert('❌ ' + err.message);
+      }
+    }
+
+    async function loadFiles() {
+      const res = await fetch('/files');
+      const data = await res.json();
+      allFiles = data.files || [];
+      filterFiles();
+    }
+
+    function filterFiles() {
+      const search = document.getElementById('searchBox').value.trim().toLowerCase();
+      const list = document.getElementById('fileList');
+      const empty = document.getElementById('emptyList');
+      list.innerHTML = '';
+      let filtered = allFiles.filter(f => f.toLowerCase().includes(search));
+      if(filtered.length === 0){
+        empty.style.display = '';
+      } else {
+        empty.style.display = 'none';
+        filtered.forEach(file => {
+          list.innerHTML += `
+            <div>
+              <span style="word-break:break-all;">${file}</span>
+              <span>
+                <button onclick="downloadFile('${file}')">Download</button>
+                <button onclick="deleteFile('${file}')">Delete</button>
+              </span>
+            </div>`;
+        });
+      }
+    }
+
+    function downloadFile(filename) {
+      window.location.href = '/files/' + encodeURIComponent(filename);
+    }
+
+    async function deleteFile(filename) {
+      if(!confirm(`Delete "${filename}"?`)) return;
+      await fetch('/files/' + encodeURIComponent(filename), { method: 'DELETE' });
+      loadFiles();
+    }
+
+    loadFiles();
+  </script>
+</body>
+</html>
